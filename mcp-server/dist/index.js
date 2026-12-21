@@ -6,7 +6,7 @@ import { FlowBridgeClient } from "./bridge.js";
 import { AspectRatioSchema, DurationSchema, ImageModelSchema, ModeSchema } from "./types.js";
 const server = new McpServer({
     name: "premium-flow-connector",
-    version: "1.1.0"
+    version: "1.2.0"
 });
 const bridge = new FlowBridgeClient();
 function formatJobReport(job, extra = "") {
@@ -38,16 +38,16 @@ function formatJobReport(job, extra = "") {
     };
 }
 // 1. flow_generate
-server.tool("flow_generate", "Generate images or videos on Google Flow (flow.google.com) through the user's logged-in browser session (free, no API keys needed). Supports text-to-image, image-to-image (Nano Banana Pro/2/Lite), text-to-video, frame-to-video, ingredients-to-video (Omni Flash / Veo 3.1 Lite/Fast/Quality), extend-video, and character creation. Returns local file paths if finished within ~40s, or job ID to check with flow_get_job.", {
+server.tool("flow_generate", "Generate images or videos on Google Flow (flow.google.com) through the user's logged-in browser session (no API keys needed). Supports text-to-image, image-to-image (Nano Banana 3 / Pro / 2 / 2.1 / 2 Lite), text-to-video, frame-to-video, ingredients-to-video (Omni 1.2 / 1.1 Flash, Veo 3.1 Lite / Lite Lower Priority / Fast / Quality), extend-video, and character creation. Returns local file paths if finished within ~40s, or job ID to check with flow_get_job.", {
     mode: ModeSchema.describe("Generation mode: flow-text-to-image, flow-image-to-image, flow-text-to-video, flow-frame-to-video, flow-ingredients-to-video, flow-video-to-video, flow-create-character, flow-set-voice, flow-extend-video, flow-rename-asset, flow-upload-assets"),
     prompt: z.string().min(1).describe("The generation prompt or character description"),
     image_paths: z
         .array(z.string())
         .default([])
         .describe("Absolute local file paths of input images/references (for image-to-image, frame-to-video, ingredients-to-video)"),
-    aspect_ratio: AspectRatioSchema.default("16:9").describe("Aspect ratio: 16:9, 9:16, 1:1, 2:3, 3:2, 4:3, 3:4"),
-    duration: DurationSchema.optional().describe("Video duration in seconds: 4, 6, 8, 10"),
-    image_model: ImageModelSchema.optional().describe("Model selection: nano-banana-pro | nano-banana-2 | nano-banana-2-lite (images) — omni-flash | veo-3.1-lite | veo-3.1-fast | veo-3.1-quality (videos)"),
+    aspect_ratio: AspectRatioSchema.default("16:9").describe("Aspect ratio: 16:9, 9:16, 1:1, 2:3, 3:2, 4:3, 3:4, 21:9, 5:4, 1:8, 1:4, 4:5"),
+    duration: DurationSchema.optional().describe("Video duration in seconds: 3..15 (requires extension 1.3.7+ for slider durations)"),
+    image_model: ImageModelSchema.optional().describe("Model selection: nano-banana-3 | nano-banana-pro | nano-banana-2 | nano-banana-2-lite (images) — omni-flash | veo-3.1-lite | veo-3.1-lite-lower-priority | veo-3.1-fast | veo-3.1-quality (videos)"),
     outputs: z.number().int().min(1).max(4).default(1).describe("Number of output candidates (1 to 4)"),
     folder: z.string().default("flow-auto").describe("Subfolder under user's Chrome Downloads directory")
 }, async (args) => {

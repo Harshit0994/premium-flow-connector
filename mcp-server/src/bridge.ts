@@ -111,13 +111,17 @@ export class FlowBridgeClient {
 
     const resolvedImages = imagePaths.map((p) => resolve(p));
 
+    // Google Flow replaced Nano Banana Pro with Nano Banana 3 in Dec 2026;
+    // normalize to the canonical bridge slot for full compatibility.
+    const normalizedModel = imageModel === "nano-banana-3" ? "nano-banana-pro" : imageModel;
+
     const jobPayload = {
       prompt,
       mode,
       params: {
         aspectRatio,
         videoOption: duration ? `${duration}s` : undefined,
-        imageModel,
+        imageModel: normalizedModel,
         outputsPerPrompt: outputs,
         downloadSubfolder: folder,
         autoRenameFiles: true
