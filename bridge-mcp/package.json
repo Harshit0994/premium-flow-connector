@@ -1,0 +1,34 @@
+{
+  "name": "premium-flow-bridge-mcp",
+  "version": "2.0.0",
+  "description": "Standalone open-source local HTTP + WebSocket bridge and stdio MCP server for Premium Flow Connector.",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "premium-flow-mcp": "dist/index.js",
+    "premium-flow-bridge": "dist/bridge-server.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Harshit0994/premium-flow-connector.git"
+  },
+  "homepage": "https://github.com/Harshit0994/premium-flow-connector",
+  "bugs": {
+    "url": "https://github.com/Harshit0994/premium-flow-connector/issues"
+  },
+  "scripts": {
+    "build": "tsc",
+    "bridge": "node dist/bridge-server.js",
+    "mcp": "node dist/index.js"
+  },
+  "author": "Harshit0994",
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.0",
+    "typescript": "^5.7.3"
+  }
+}
