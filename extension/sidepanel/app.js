@@ -4,23 +4,21 @@ import {
   DEFAULT_BRIDGE_PORT,
   DEFAULT_SETTINGS,
   DURATION_RANGE,
-  FLOW_MODES,
   IMAGE_MODELS,
   MODEL_SHORT_LABELS,
   NEW_ISSUE_URL,
-  REPO_URL,
   SPEED_PRESETS,
   VIDEO_MODELS,
   buildAgentSetupPrompt,
   isVideoMode
 } from "../lib/constants.js";
 
-const STUDIO_MODE_IDS = [
-  "flow-text-to-image",
-  "flow-image-to-image",
-  "flow-text-to-video",
-  "flow-frame-to-video",
-  "flow-ingredients-to-video"
+const STUDIO_MODES = [
+  { id: "flow-text-to-image", label: "Image" },
+  { id: "flow-image-to-image", label: "Edit" },
+  { id: "flow-text-to-video", label: "Video" },
+  { id: "flow-frame-to-video", label: "Frames" },
+  { id: "flow-ingredients-to-video", label: "Mix" }
 ];
 
 const PRIMARY_RATIOS = ASPECT_RATIOS.slice(0, 6);
@@ -47,60 +45,62 @@ let studio = {
 };
 
 let logEntries = [];
-let logFilter = "all";
-let lastHealthcheck = null;
+let lastHc = null;
 let toastTimer = null;
 
 const $ = (id) => document.getElementById(id);
 
-function showToast(message) {
+function showToast(msg) {
   const el = $("toast");
   if (!el) return;
-  el.textContent = message;
+  el.textContent = msg;
   el.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 1800);
 }
 
 function sendMsg(payload) {
   return new Promise((resolve) => {
     chrome.runtime.sendMessage(payload, (resp) => {
-      if (chrome.runtime.lastError) {
-        resolve({ ok: false, error: chrome.runtime.lastError.message });
-      } else {
-        resolve(resp || { ok: false });
-      }
+      resolve(chrome.runtime.lastError ? { ok: false, error: chrome.runtime.lastError.message } : resp || { ok: false });
     });
   });
 }
 
-async function copyText(text, label = "Copied to clipboard") {
+async function copyText(text, label = "Copied") {
   try {
     await navigator.clipboard.writeText(text);
     showToast(label);
   } catch {
-    showToast("Copy failed — select text manually");
+    showToast("Copy failed");
   }
+}
+
+function esc(s) {
+  return String(s || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }
 
 function updateSettings(patch) {
   state.settings = { ...state.settings, ...patch };
   return sendMsg({ t: "settings.update", patch }).then((res) => {
     if (res?.settings) state.settings = res.settings;
-    renderHeader();
-    renderMetrics();
+    renderStats();
     renderSpeed();
-    renderSetup();
+    renderSettings();
   });
 }
 
-function fillSelect(el, items, value) {
+function fillSelect(el, list, selected) {
   el.innerHTML = "";
-  for (const item of items) {
+  for (const item of list) {
     const opt = document.createElement("option");
     opt.value = item.id;
-    opt.textContent = item.label;
-    if (item.id === value) opt.selected = true;
+    opt.textContent = item.short || item.label;
+    if (item.id === selected) opt.selected = true;
     el.appendChild(opt);
   }
 }
@@ -108,135 +108,113 @@ function fillSelect(el, items, value) {
 function renderHeader() {
   const dot = $("bridgeDot");
   const label = $("bridgeLabel");
-  if (state.bridgeConnected) {
-    dot.className = "dot live";
-    label.textContent = "Bridge Live";
-  } else {
-    dot.className = "dot off";
-    label.textContent = "Bridge Off";
-  }
+  dot.className = `dot ${state.bridgeConnected ? "live" : "off"}`;
+  label.textContent = state.bridgeConnected ? "Live" : "Off";
 }
 
 function renderHero() {
-  const activeCount = state.jobs.filter((j) => j.status === "running" || j.status === "downloading").length;
-  const queuedCount = state.jobs.filter((j) => j.status === "queued").length;
+  const active = state.jobs.filter((j) => j.status === "running" || j.status === "downloading").length;
+  const queued = state.jobs.filter((j) => j.status === "queued").length;
   const tabState = state.tabState?.state || "none";
-  const orb = $("heroOrbInner");
+  const orb = $("heroOrb");
   const icon = $("heroIcon");
   const title = $("heroTitle");
-  const desc = $("heroDesc");
-  const actionLabel = $("btnFlowActionLabel");
+  const sub = $("heroSub");
+  const flowBtn = $("btnFlowActionLabel");
   const playLabel = $("playPauseLabel");
   const playIcon = $("playPauseIcon");
 
   if (state.paused) {
-    orb.className = "hero-orb-inner warn";
+    orb.className = "orb-inner warn";
     icon.innerHTML = '<rect x="7" y="5" width="3.5" height="14" rx="1"></rect><rect x="13.5" y="5" width="3.5" height="14" rx="1"></rect>';
-    title.textContent = "Queue Paused";
-    desc.textContent = `${queuedCount} queued · Press Play to continue unlimited runs`;
-  } else if (activeCount > 0) {
-    orb.className = "hero-orb-inner";
-    icon.innerHTML = '<circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path>';
-    title.textContent = "Generating...";
-    desc.textContent = `${activeCount} active · ${queuedCount} waiting in local queue`;
+    title.textContent = "Paused";
+    sub.textContent = queued ? `${queued} waiting` : "Queue paused";
+  } else if (active > 0) {
+    orb.className = "orb-inner busy";
+    icon.innerHTML = '<path d="M21 12a9 9 0 1 1-6.2-8.56"></path>';
+    icon.classList.add("spin");
+    title.textContent = "Generating";
+    sub.textContent = `${active} running`;
   } else if (tabState === "none") {
-    orb.className = "hero-orb-inner warn";
+    icon.classList.remove("spin");
+    orb.className = "orb-inner warn";
     icon.innerHTML = '<circle cx="12" cy="12" r="9"></circle><line x1="12" y1="8" x2="12" y2="12"></line><circle cx="12" cy="16" r="0.6" fill="currentColor"></circle>';
-    title.textContent = "Open Google Flow";
-    desc.textContent = "Launch flow.google.com and sign in with Google to start";
+    title.textContent = "Open Flow";
+    sub.textContent = "flow.google.com closed";
   } else if (tabState === "hidden") {
-    orb.className = "hero-orb-inner warn";
+    icon.classList.remove("spin");
+    orb.className = "orb-inner warn";
     icon.innerHTML = '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle>';
-    title.textContent = "Flow Tab Hidden";
-    desc.textContent = "Keep flow.google.com visible for reliable automation";
+    title.textContent = "Tab Hidden";
+    sub.textContent = "Bring Flow forward";
   } else {
-    orb.className = "hero-orb-inner";
+    icon.classList.remove("spin");
+    orb.className = "orb-inner";
     icon.innerHTML = '<circle cx="12" cy="12" r="9"></circle><path d="M8.5 12.5l2.5 2.5 4.5-5"></path>';
-    title.textContent = "Ready to Generate";
-    desc.textContent = "Connected to flow.google.com · Unlimited local queue";
+    title.textContent = "Ready";
+    sub.textContent = "Flow connected";
   }
 
-  if (tabState === "none") actionLabel.textContent = "Open Flow";
-  else if (tabState === "hidden") actionLabel.textContent = "Bring Flow Forward";
-  else actionLabel.textContent = "Arrange Side by Side";
+  if (active === 0) icon.classList.remove("spin");
 
-  if (state.paused) {
-    playLabel.textContent = "Play";
-    playIcon.innerHTML = '<polygon points="6 4 20 12 6 20 6 4"></polygon>';
-  } else {
-    playLabel.textContent = "Pause";
-    playIcon.innerHTML = '<rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect>';
-  }
+  flowBtn.textContent = tabState === "none" ? "Open Flow" : tabState === "hidden" ? "Show Flow" : "Side by Side";
+  playLabel.textContent = state.paused ? "Play" : "Pause";
+  playIcon.innerHTML = state.paused
+    ? '<polygon points="6 4 20 12 6 20 6 4"></polygon>'
+    : '<rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect>';
 }
 
-function renderMetrics() {
-  const totalToday = (state.stats?.images || 0) + (state.stats?.videos || 0);
-  const activeCount = state.jobs.filter((j) => j.status === "running" || j.status === "downloading").length;
-  $("metricToday").textContent = `${totalToday} / ∞`;
-  $("metricActive").textContent = `${activeCount} ${activeCount === 1 ? "Job" : "Jobs"}`;
-  $("metricPort").textContent = `:${state.settings.bridgePort || DEFAULT_BRIDGE_PORT}`;
+function renderStats() {
+  const today = (state.stats?.images || 0) + (state.stats?.videos || 0);
+  const active = state.jobs.filter((j) => j.status === "running" || j.status === "downloading").length;
+  $("statToday").textContent = `${today} / ∞`;
+  $("statActive").textContent = String(active);
+  $("statPort").textContent = `:${state.settings.bridgePort || DEFAULT_BRIDGE_PORT}`;
 }
 
 function renderSpeed() {
   const cfg = state.settings;
   const preset = SPEED_PRESETS[cfg.speedNotch] || SPEED_PRESETS[3];
-  $("speedBadge").textContent = cfg.speedMode === "manual" ? "Manual" : preset.name;
-  $("speedAutoBtn").classList.toggle("active", cfg.speedMode !== "manual");
-  $("speedManualBtn").classList.toggle("active", cfg.speedMode === "manual");
+  $("speedBadge").textContent = cfg.speedMode === "manual" ? "Custom" : preset.name;
 
-  const notches = $("speedNotches");
-  notches.innerHTML = "";
+  const row = $("speedNotches");
+  row.innerHTML = "";
   for (const [key, info] of Object.entries(SPEED_PRESETS)) {
-    const num = Number(key);
+    const n = Number(key);
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = `chip${cfg.speedNotch === num ? " active" : ""}`;
+    btn.className = `chip${cfg.speedMode !== "manual" && cfg.speedNotch === n ? " active" : ""}`;
     btn.textContent = info.label;
-    btn.title = `${info.name} (${info.batchSize}/batch)`;
-    btn.addEventListener("click", () => updateSettings({ speedNotch: num, speedMode: "auto" }));
-    notches.appendChild(btn);
+    btn.addEventListener("click", () => updateSettings({ speedNotch: n, speedMode: "auto" }));
+    row.appendChild(btn);
   }
-
-  $("customImageMinMs").value = cfg.customImageMinMs ?? 2500;
-  $("customImageMaxMs").value = cfg.customImageMaxMs ?? 4000;
-  $("customBatchMinMs").value = cfg.customBatchMinMs ?? 6000;
-  $("customBatchMaxMs").value = cfg.customBatchMaxMs ?? 10000;
 }
 
-function renderDefaults() {
+function renderToggles() {
   const cfg = state.settings;
-  fillSelect($("defaultImageModel"), IMAGE_MODELS, cfg.defaultImageModel || "nano-banana-3");
-  fillSelect($("defaultVideoModel"), VIDEO_MODELS, cfg.defaultVideoModel || "omni-flash");
   $("toggleUpscale2k").checked = !!cfg.upscaleImage2k;
   $("toggleUpscale1080p").checked = !!cfg.upscaleVideo1080p;
   $("toggleNewProject").checked = !!cfg.newProjectPerRun;
 }
 
-function renderStudioControls() {
-  const topEl = $("modeGridTop");
-  const bottomEl = $("modeGridBottom");
-  topEl.innerHTML = "";
-  bottomEl.innerHTML = "";
-
-  STUDIO_MODE_IDS.forEach((modeId, idx) => {
-    const mode = FLOW_MODES.find((m) => m.id === modeId);
-    if (!mode) return;
+function renderStudio() {
+  const modeRow = $("modeRow");
+  modeRow.innerHTML = "";
+  for (const m of STUDIO_MODES) {
     const btn = document.createElement("button");
     btn.type = "button";
-    const active = studio.mode === modeId;
-    btn.className = `chip${active ? " active" : ""}`;
-    btn.innerHTML = `${active ? '<span class="dot-inline"></span>' : ""}<span>${mode.label}</span>`;
+    btn.className = `chip${studio.mode === m.id ? " active" : ""}`;
+    btn.textContent = m.label;
     btn.addEventListener("click", () => {
-      studio.mode = modeId;
-      const nowVideo = isVideoMode(modeId);
-      const currentIsVideo = VIDEO_MODELS.some((m) => m.id === studio.model);
-      if (nowVideo && !currentIsVideo) studio.model = state.settings.defaultVideoModel || "omni-flash";
-      if (!nowVideo && currentIsVideo) studio.model = state.settings.defaultImageModel || "nano-banana-3";
-      renderStudioControls();
+      studio.mode = m.id;
+      const nowVideo = isVideoMode(m.id);
+      const isVidModel = VIDEO_MODELS.some((x) => x.id === studio.model);
+      if (nowVideo && !isVidModel) studio.model = state.settings.defaultVideoModel || "omni-flash";
+      if (!nowVideo && isVidModel) studio.model = state.settings.defaultImageModel || "nano-banana-3";
+      renderStudio();
     });
-    if (idx < 3) topEl.appendChild(btn);
-    else bottomEl.appendChild(btn);
-  });
+    modeRow.appendChild(btn);
+  }
 
   fillSelect($("studioModel"), ALL_MODELS, studio.model);
 
@@ -245,20 +223,20 @@ function renderStudioControls() {
     for (const r of list) {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = `chip${studio.aspectRatio === r ? " active" : ""}`;
+      btn.className = `chip${studio.aspectRatio === r ? " active-lav" : ""}`;
       btn.textContent = r;
       btn.addEventListener("click", () => {
         studio.aspectRatio = r;
-        renderStudioControls();
+        renderStudio();
       });
       container.appendChild(btn);
     }
   };
-  renderRatios($("ratioGridPrimary"), PRIMARY_RATIOS);
-  renderRatios($("ratioGridExtra"), EXTRA_RATIOS);
+  renderRatios($("ratioRow"), PRIMARY_RATIOS);
+  renderRatios($("ratioExtraRow"), EXTRA_RATIOS);
 
-  const outGroup = $("outputsGroup");
-  outGroup.innerHTML = "";
+  const outRow = $("outRow");
+  outRow.innerHTML = "";
   for (const n of [1, 2, 3, 4]) {
     const btn = document.createElement("button");
     btn.type = "button";
@@ -266,30 +244,24 @@ function renderStudioControls() {
     btn.textContent = `x${n}`;
     btn.addEventListener("click", () => {
       studio.outputs = n;
-      renderStudioControls();
+      renderStudio();
     });
-    outGroup.appendChild(btn);
+    outRow.appendChild(btn);
   }
 
-  const enableDuration = isVideoMode(studio.mode) && !String(studio.model || "").startsWith("veo-");
-  $("durationBox").classList.toggle("disabled", !enableDuration);
+  // Only show duration slider when Omni video mode is selected (no disabled UI!)
+  const showDuration = isVideoMode(studio.mode) && !String(studio.model || "").startsWith("veo-");
+  $("durationWrap").hidden = !showDuration;
   $("durationSlider").value = String(studio.durationSec);
   $("durationLabel").textContent = `${studio.durationSec}s`;
 
-  const modeMeta = FLOW_MODES.find((m) => m.id === studio.mode);
-  const maxRefs = modeMeta?.maxRefs || 0;
-  $("refDropLabel").textContent =
-    maxRefs === 0
-      ? "Optional: attach reference image(s) (auto-switches if needed)"
-      : studio.mode === "flow-frame-to-video"
-        ? "Drop or pick Start / End frame image(s) (up to 2)"
-        : `Drop or pick reference image(s) (up to ${maxRefs})`;
-
+  $("refDropLabel").textContent = studio.mode === "flow-frame-to-video" ? "Add Start / End frame" : "Add image";
   renderThumbs();
 }
 
 function renderThumbs() {
   const wrap = $("refThumbs");
+  wrap.hidden = studio.refs.length === 0;
   wrap.innerHTML = "";
   studio.refs.forEach((ref, idx) => {
     const box = document.createElement("div");
@@ -300,7 +272,6 @@ function renderThumbs() {
     const del = document.createElement("button");
     del.type = "button";
     del.textContent = "×";
-    del.title = "Remove";
     del.addEventListener("click", () => {
       studio.refs.splice(idx, 1);
       renderThumbs();
@@ -311,110 +282,89 @@ function renderThumbs() {
   });
 }
 
-function escapeHtml(str) {
-  return String(str || "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
 function renderQueue() {
   const list = $("queueList");
+  const hasDone = state.jobs.some((j) => ["done", "failed", "cancelled"].includes(j.status));
+  $("btnClearDone").hidden = !hasDone;
+
   if (!state.jobs.length) {
-    list.innerHTML = '<div class="queue-empty">Queue is empty. Add a prompt above or send jobs via MCP (:8791).</div>';
+    list.innerHTML = '<div class="empty">No jobs yet</div>';
     return;
   }
 
-  const ordered = [...state.jobs].reverse();
   list.innerHTML = "";
-  for (const job of ordered) {
-    const card = document.createElement("div");
-    card.className = "queue-item";
-    const modelShort = MODEL_SHORT_LABELS[job.params?.imageModel] || job.params?.imageModel || "Flow";
-    const durTag = job.params?.videoOption && isVideoMode(job.mode) ? ` · ${job.params.videoOption}` : "";
-    const pct = Math.max(0, Math.min(100, Number(job.progress) || (job.status === "done" ? 100 : 0)));
+  for (const job of [...state.jobs].reverse()) {
+    const el = document.createElement("div");
+    el.className = "job";
+    const modelShort = MODEL_SHORT_LABELS[job.params?.imageModel] || "Flow";
+    const dur = job.params?.videoOption && isVideoMode(job.mode) ? ` · ${job.params.videoOption}` : "";
+    const pct = Math.max(0, Math.min(100, Number(job.progress) || 0));
 
-    let statusIcon = "";
-    let rightBtn = "";
-    let extra = "";
+    let icon = "";
+    let action = "";
+    let bar = "";
 
     if (job.status === "running" || job.status === "downloading") {
-      statusIcon = '<svg class="icon icon-primary spin" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.2-8.56"></path></svg>';
-      rightBtn = `<button class="btn btn-icon" data-cancel="${escapeHtml(job.id)}" type="button" title="Cancel"><svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>`;
-      extra = `<div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>`;
+      icon = '<svg class="icon spin" style="color:#45b89e" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.2-8.56"></path></svg>';
+      action = `<button class="btn btn-icon" data-cancel="${esc(job.id)}" type="button" title="Cancel"><svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>`;
+      bar = `<div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>`;
     } else if (job.status === "queued") {
-      statusIcon = '<svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 14"></polyline></svg>';
-      rightBtn = `<button class="btn btn-icon" data-cancel="${escapeHtml(job.id)}" type="button" title="Remove"><svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>`;
+      icon = '<svg class="icon" style="color:#b69ad0" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 14"></polyline></svg>';
+      action = `<button class="btn btn-icon" data-cancel="${esc(job.id)}" type="button" title="Remove"><svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>`;
     } else if (job.status === "done") {
-      statusIcon = '<svg class="icon icon-emerald" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M8.5 12.5l2.5 2.5 4.5-5"></path></svg>';
-      rightBtn = '<button class="btn btn-icon" data-open-folder="1" type="button" title="Show in Downloads"><svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg></button>';
+      icon = '<svg class="icon" style="color:#3eb49a" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M8.5 12.5l2.5 2.5 4.5-5"></path></svg>';
+      action = '<button class="btn btn-icon" data-folder="1" type="button" title="Open folder"><svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg></button>';
     } else {
-      statusIcon = '<svg class="icon icon-danger" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>';
-      if (job.error) extra = `<div class="meta-err">${escapeHtml(job.error)}</div>`;
+      icon = '<svg class="icon" style="color:#e66b5d" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>';
+      if (job.error) bar = `<div class="job-err">${esc(job.error)}</div>`;
     }
 
-    const subText =
+    const meta =
       job.status === "done"
-        ? `Saved ${job.files?.length || 1} file(s) to Downloads/${escapeHtml(job.params?.downloadSubfolder || state.settings.downloadSubfolder || "flow-auto")}`
-        : job.status === "cancelled"
-          ? "Cancelled"
-          : `${escapeHtml(modelShort + durTag)}`;
+        ? `Saved (${job.files?.length || 1})`
+        : job.status === "running" || job.status === "downloading"
+          ? `${modelShort}${dur} · ${pct}%`
+          : job.status === "cancelled"
+            ? "Cancelled"
+            : `${modelShort}${dur}`;
 
-    const pctHtml =
-      job.status === "running" || job.status === "downloading"
-        ? `<span class="meta-pct">${pct}%</span>`
-        : job.source === "bridge"
-          ? '<span class="meta-pill">MCP</span>'
-          : "";
-
-    card.innerHTML = `
-      <div class="queue-item-top">
-        <div class="queue-item-info">
-          ${statusIcon}
-          <div style="min-width:0;flex:1;">
-            <div class="queue-prompt" title="${escapeHtml(job.prompt)}">${escapeHtml(job.prompt)}</div>
-            <div class="queue-meta">
-              <span class="meta-pill">${subText}</span>
-              ${pctHtml}
-            </div>
+    el.innerHTML = `
+      <div class="job-top">
+        <div class="job-left">
+          ${icon}
+          <div class="job-text">
+            <div class="job-prompt" title="${esc(job.prompt)}">${esc(job.prompt)}</div>
+            <div class="job-meta">${esc(meta)}</div>
           </div>
         </div>
-        ${rightBtn}
+        ${action}
       </div>
-      ${extra}
+      ${bar}
     `;
-    list.appendChild(card);
+    list.appendChild(el);
   }
 
-  list.querySelectorAll("[data-cancel]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      sendMsg({ t: "queue.cancel", jobId: btn.getAttribute("data-cancel") });
-    });
-  });
-  list.querySelectorAll("[data-open-folder]").forEach((btn) => {
-    btn.addEventListener("click", () => sendMsg({ t: "downloads.showFolder" }));
-  });
+  list.querySelectorAll("[data-cancel]").forEach((b) =>
+    b.addEventListener("click", () => sendMsg({ t: "queue.cancel", jobId: b.getAttribute("data-cancel") }))
+  );
+  list.querySelectorAll("[data-folder]").forEach((b) =>
+    b.addEventListener("click", () => sendMsg({ t: "downloads.showFolder" }))
+  );
 }
 
-function renderSetup() {
-  const port = state.settings.bridgePort || DEFAULT_BRIDGE_PORT;
-  $("setupPortTag").textContent = `MCP · :${port}`;
-  const badge = $("setupBridgeBadge");
-  if (state.bridgeConnected) {
-    badge.className = "chip-badge";
-    badge.textContent = `Connected :${port}`;
-  } else {
-    badge.className = "chip-badge muted";
-    badge.textContent = "Disconnected";
-  }
+function renderSettings() {
+  const cfg = state.settings;
+  const port = cfg.bridgePort || DEFAULT_BRIDGE_PORT;
+  const badge = $("mcpBadge");
+  badge.className = `badge ${state.bridgeConnected ? "mint" : "coral"}`;
+  badge.textContent = state.bridgeConnected ? `:${port}` : "Off";
 
   $("mcpSnippet").textContent = JSON.stringify(
     {
       mcpServers: {
         "premium-flow": {
           command: "node",
-          args: ["<PATH>/premium-flow-connector/bridge-mcp/dist/index.js"]
+          args: ["<PATH>/bridge-mcp/dist/index.js"]
         }
       }
     },
@@ -422,9 +372,15 @@ function renderSetup() {
     2
   );
 
+  fillSelect($("defaultImageModel"), IMAGE_MODELS, cfg.defaultImageModel || "nano-banana-3");
+  fillSelect($("defaultVideoModel"), VIDEO_MODELS, cfg.defaultVideoModel || "omni-flash");
   $("bridgePortInput").value = String(port);
-  $("downloadSubfolderInput").value = state.settings.downloadSubfolder || "flow-auto";
-  $("toggleAutoRename").checked = state.settings.autoRenameFiles !== false;
+  $("subfolderInput").value = cfg.downloadSubfolder || "flow-auto";
+  $("toggleAutoRename").checked = cfg.autoRenameFiles !== false;
+  $("customImageMinMs").value = cfg.customImageMinMs ?? 2500;
+  $("customImageMaxMs").value = cfg.customImageMaxMs ?? 4000;
+  $("customBatchMinMs").value = cfg.customBatchMinMs ?? 6000;
+  $("customBatchMaxMs").value = cfg.customBatchMaxMs ?? 10000;
 }
 
 function formatTime(ts) {
@@ -433,65 +389,48 @@ function formatTime(ts) {
 }
 
 function renderLogs() {
-  const consoleEl = $("logConsole");
-  const filtered = logEntries.filter((e) => logFilter === "all" || e.level === logFilter);
-  if (!filtered.length) {
-    consoleEl.innerHTML = '<div class="card-sub">No log entries matching filter.</div>';
+  const box = $("logBox");
+  if (!logEntries.length) {
+    box.innerHTML = '<div style="color:var(--muted)">No logs</div>';
     return;
   }
-  const recent = filtered.slice(-100);
-  consoleEl.innerHTML = recent
+  box.innerHTML = logEntries
+    .slice(-80)
     .map(
       (e) =>
-        `<div class="log-line"><span class="log-ts">${formatTime(e.ts)}</span><span class="log-lvl ${escapeHtml(e.level)}">[${escapeHtml(e.level).toUpperCase()}]</span><span>${escapeHtml(e.msg)}</span></div>`
+        `<div class="log-line"><span>${formatTime(e.ts)}</span><span class="log-lvl ${esc(e.level)}">${esc(e.level).toUpperCase()}</span><span>${esc(e.msg)}</span></div>`
     )
     .join("");
-  consoleEl.scrollTop = consoleEl.scrollHeight;
+  box.scrollTop = box.scrollHeight;
 }
 
-function buildRedactedReport() {
-  const hcSummary = lastHealthcheck?.entries
-    ? lastHealthcheck.entries.map((e) => `- ${e.key}: ${e.matched ? "MATCH" : "MISS"} (${e.strategy})`).join("\n")
-    : "Not run yet";
-  const recentLogs = logEntries
-    .slice(-25)
-    .map((e) => `${formatTime(e.ts)} [${e.level.toUpperCase()}] ${e.ctx}: ${e.msg}`)
+function buildDebugReport() {
+  const hc = lastHc?.entries ? lastHc.entries.map((e) => `${e.key}: ${e.matched ? "OK" : "MISS"}`).join("\n") : "Not run";
+  const logs = logEntries
+    .slice(-20)
+    .map((e) => `${formatTime(e.ts)} [${e.level}] ${e.msg}`)
     .join("\n")
     .replace(/([A-Za-z]:\\Users\\)[^\\/\s]+/g, "$1<USER>")
     .replace(/(\/Users\/|\/home\/)[^/\s]+/g, "$1<USER>");
-  return `### Premium Flow Connector Diagnostic Report
-- Version: ${state.version}
-- Bridge: ${state.bridgeConnected ? "connected" : "disconnected"} (port ${state.settings.bridgePort || DEFAULT_BRIDGE_PORT})
-- Flow Tab: ${state.tabState?.state || "unknown"}
-- Queue: ${state.jobs.length} total (${state.jobs.filter((j) => j.status === "queued").length} queued)
-- Default Models: image=${state.settings.defaultImageModel}, video=${state.settings.defaultVideoModel}
-
-### DOM Healthcheck
-${hcSummary}
-
-### Recent Logs (Redacted)
-\`\`\`
-${recentLogs || "(empty)"}
-\`\`\``;
+  return `Premium Flow v${state.version}\nBridge: ${state.bridgeConnected ? "live" : "off"}\nFlow tab: ${state.tabState?.state}\n\nDOM:\n${hc}\n\nLogs:\n${logs || "(empty)"}`;
 }
 
 function renderAll() {
   renderHeader();
   renderHero();
-  renderMetrics();
+  renderStats();
   renderSpeed();
-  renderDefaults();
-  renderStudioControls();
+  renderToggles();
+  renderStudio();
   renderQueue();
-  renderSetup();
-  renderLogs();
+  renderSettings();
+  if (!$("logBox").hidden) renderLogs();
 }
 
 async function refreshState() {
   const res = await sendMsg({ t: "state.get" });
   if (res?.ok) {
     state = { ...state, ...res };
-    if (!studio.model) studio.model = state.settings.defaultImageModel || "nano-banana-3";
     renderAll();
   }
 }
@@ -504,10 +443,8 @@ async function refreshLogs() {
   }
 }
 
-function readFilesAsRefs(fileList) {
-  const files = [...fileList].filter((f) => f.type.startsWith("image/"));
-  if (!files.length) return;
-  for (const file of files.slice(0, 10)) {
+function readFiles(fileList) {
+  for (const file of [...fileList].filter((f) => f.type.startsWith("image/")).slice(0, 10)) {
     const reader = new FileReader();
     reader.onload = () => {
       studio.refs.push({ name: file.name, mime: file.type, dataUrl: String(reader.result) });
@@ -518,7 +455,6 @@ function readFilesAsRefs(fileList) {
 }
 
 function bindEvents() {
-  // Tabs
   document.querySelectorAll(".tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       const target = btn.getAttribute("data-tab");
@@ -527,32 +463,19 @@ function bindEvents() {
         b.classList.toggle("active", active);
         b.setAttribute("aria-selected", String(active));
       });
-      document.querySelectorAll(".tab-panel").forEach((p) => {
-        p.classList.toggle("active", p.id === `tab-${target}`);
-      });
-      $("footerText").textContent =
-        target === "studio"
-          ? "100% Local · Unlimited Queue · Zero Limits"
-          : target === "help"
-            ? `Premium Flow v${state.version} · Not affiliated with Google · MIT License`
-            : "100% Local · No Sign-In · Open Source";
-      if (target === "help") refreshLogs();
+      document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${target}`));
     });
   });
 
-  // Header reconnect
   $("bridgePill").addEventListener("click", () => {
     sendMsg({ t: "bridge.reconnect" });
-    showToast("Reconnecting to local bridge...");
+    showToast("Reconnecting...");
     setTimeout(refreshState, 900);
   });
 
-  // Home Hero actions
   $("btnFlowAction").addEventListener("click", async () => {
-    const tState = state.tabState?.state || "none";
-    if (tState === "none") await sendMsg({ t: "flow.open" });
-    else if (tState === "hidden") await sendMsg({ t: "flow.focus" });
-    else await sendMsg({ t: "flow.sideBySide" });
+    const s = state.tabState?.state || "none";
+    await sendMsg({ t: s === "none" ? "flow.open" : s === "hidden" ? "flow.focus" : "flow.sideBySide" });
     setTimeout(refreshState, 500);
   });
 
@@ -563,28 +486,10 @@ function bindEvents() {
 
   $("btnClearQueue").addEventListener("click", async () => {
     await sendMsg({ t: "queue.clearAll" });
-    showToast("Queue cleared");
+    showToast("Cleared");
     await refreshState();
   });
 
-  // Speed & Pacing
-  $("speedAutoBtn").addEventListener("click", () => updateSettings({ speedMode: "auto" }));
-  $("speedManualBtn").addEventListener("click", () => {
-    $("delayAccordion").classList.add("open");
-    updateSettings({ speedMode: "manual" });
-  });
-  $("delayAccordionBtn").addEventListener("click", () => $("delayAccordion").classList.toggle("open"));
-
-  ["customImageMinMs", "customImageMaxMs", "customBatchMinMs", "customBatchMaxMs"].forEach((id) => {
-    $(id).addEventListener("change", (e) => {
-      const val = Math.max(0, Number(e.target.value) || 0);
-      updateSettings({ [id]: val, speedMode: "manual" });
-    });
-  });
-
-  // Defaults
-  $("defaultImageModel").addEventListener("change", (e) => updateSettings({ defaultImageModel: e.target.value }));
-  $("defaultVideoModel").addEventListener("change", (e) => updateSettings({ defaultVideoModel: e.target.value }));
   $("toggleUpscale2k").addEventListener("change", (e) => updateSettings({ upscaleImage2k: e.target.checked }));
   $("toggleUpscale1080p").addEventListener("change", (e) => updateSettings({ upscaleVideo1080p: e.target.checked }));
   $("toggleNewProject").addEventListener("change", (e) => updateSettings({ newProjectPerRun: e.target.checked }));
@@ -592,16 +497,16 @@ function bindEvents() {
   // Studio
   $("studioModel").addEventListener("change", (e) => {
     studio.model = e.target.value;
-    const pickedVideo = VIDEO_MODELS.some((m) => m.id === studio.model);
-    if (pickedVideo && !isVideoMode(studio.mode)) studio.mode = "flow-text-to-video";
-    if (!pickedVideo && isVideoMode(studio.mode)) studio.mode = "flow-text-to-image";
-    renderStudioControls();
+    const isVidModel = VIDEO_MODELS.some((m) => m.id === studio.model);
+    if (isVidModel && !isVideoMode(studio.mode)) studio.mode = "flow-text-to-video";
+    if (!isVidModel && isVideoMode(studio.mode)) studio.mode = "flow-text-to-image";
+    renderStudio();
   });
 
   $("toggleMoreRatios").addEventListener("click", () => {
-    const extra = $("ratioGridExtra");
-    const open = extra.classList.toggle("open");
-    $("toggleMoreRatios").textContent = open ? "− Less ratios" : "+ More ratios";
+    const row = $("ratioExtraRow");
+    row.hidden = !row.hidden;
+    $("toggleMoreRatios").textContent = row.hidden ? "+ More" : "− Less";
   });
 
   $("durationSlider").addEventListener("input", (e) => {
@@ -610,12 +515,12 @@ function bindEvents() {
   });
 
   const dz = $("refDropzone");
-  const fileInput = $("refFileInput");
-  dz.addEventListener("click", () => fileInput.click());
+  const fi = $("refFileInput");
+  dz.addEventListener("click", () => fi.click());
   dz.addEventListener("keydown", (e) => {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
-      fileInput.click();
+      fi.click();
     }
   });
   dz.addEventListener("dragover", (e) => {
@@ -626,133 +531,139 @@ function bindEvents() {
   dz.addEventListener("drop", (e) => {
     e.preventDefault();
     dz.classList.remove("dragover");
-    readFilesAsRefs(e.dataTransfer.files);
+    readFiles(e.dataTransfer.files);
   });
-  fileInput.addEventListener("change", () => {
-    readFilesAsRefs(fileInput.files);
-    fileInput.value = "";
+  fi.addEventListener("change", () => {
+    readFiles(fi.files);
+    fi.value = "";
   });
 
   $("btnEnqueue").addEventListener("click", async () => {
     const prompt = $("studioPrompt").value.trim();
     if (!prompt) {
-      showToast("Enter a prompt first");
+      showToast("Write a prompt");
       $("studioPrompt").focus();
       return;
     }
-
     let mode = studio.mode;
     if (studio.refs.length > 0 && mode === "flow-text-to-image") mode = "flow-image-to-image";
     if (studio.refs.length > 0 && mode === "flow-text-to-video") mode = "flow-ingredients-to-video";
 
-    const job = {
-      mode,
-      prompt,
-      localImages: studio.refs.slice(),
-      params: {
-        imageModel: studio.model,
-        aspectRatio: studio.aspectRatio,
-        outputsPerPrompt: studio.outputs,
-        ...(isVideoMode(mode) && !studio.model.startsWith("veo-") ? { videoOption: `${studio.durationSec}s` } : {}),
-        downloadSubfolder: state.settings.downloadSubfolder || "flow-auto",
-        autoRenameFiles: state.settings.autoRenameFiles !== false,
-        newProject: !!state.settings.newProjectPerRun
+    const res = await sendMsg({
+      t: "queue.enqueue",
+      job: {
+        mode,
+        prompt,
+        localImages: studio.refs.slice(),
+        params: {
+          imageModel: studio.model,
+          aspectRatio: studio.aspectRatio,
+          outputsPerPrompt: studio.outputs,
+          ...(isVideoMode(mode) && !studio.model.startsWith("veo-") ? { videoOption: `${studio.durationSec}s` } : {}),
+          downloadSubfolder: state.settings.downloadSubfolder || "flow-auto",
+          autoRenameFiles: state.settings.autoRenameFiles !== false,
+          newProject: !!state.settings.newProjectPerRun
+        }
       }
-    };
-
-    const res = await sendMsg({ t: "queue.enqueue", job });
+    });
     if (res?.ok) {
       $("studioPrompt").value = "";
       studio.refs = [];
       renderThumbs();
-      showToast("Added to queue!");
+      showToast("Added");
       await refreshState();
     } else {
-      showToast(res?.error || "Could not enqueue job");
+      showToast("Failed to add");
     }
   });
 
   $("btnClearDone").addEventListener("click", () => sendMsg({ t: "queue.clearDone" }));
   $("btnOpenDownloads").addEventListener("click", () => sendMsg({ t: "downloads.showFolder" }));
 
-  // Setup
-  $("btnCopySetupPrompt").addEventListener("click", () => copyText(buildAgentSetupPrompt(), "Agent setup prompt copied!"));
-  $("btnCopyMcpJson").addEventListener("click", () => copyText($("mcpSnippet").textContent, "MCP JSON copied!"));
-  $("btnReconnectBridge").addEventListener("click", () => {
-    sendMsg({ t: "bridge.reconnect" });
-    showToast("Reconnecting...");
-    setTimeout(refreshState, 900);
-  });
-  $("btnSetupOpenDownloads").addEventListener("click", () => sendMsg({ t: "downloads.showFolder" }));
+  // Settings
+  $("btnCopyPrompt").addEventListener("click", () => copyText(buildAgentSetupPrompt(), "Prompt copied"));
+  $("btnCopyJson").addEventListener("click", () => copyText($("mcpSnippet").textContent, "JSON copied"));
+  $("defaultImageModel").addEventListener("change", (e) => updateSettings({ defaultImageModel: e.target.value }));
+  $("defaultVideoModel").addEventListener("change", (e) => updateSettings({ defaultVideoModel: e.target.value }));
   $("bridgePortInput").addEventListener("change", (e) => {
     const port = Math.min(65535, Math.max(1024, Number(e.target.value) || DEFAULT_BRIDGE_PORT));
     updateSettings({ bridgePort: port }).then(() => {
       sendMsg({ t: "bridge.reconnect" });
-      showToast(`Bridge port set to ${port}`);
+      showToast(`Port ${port}`);
     });
   });
-  $("downloadSubfolderInput").addEventListener("change", (e) => {
+  $("subfolderInput").addEventListener("change", (e) => {
     updateSettings({ downloadSubfolder: e.target.value.trim() || "flow-auto" });
   });
+  $("btnReconnect").addEventListener("click", () => {
+    sendMsg({ t: "bridge.reconnect" });
+    showToast("Reconnecting...");
+    setTimeout(refreshState, 900);
+  });
+  $("btnSettingsFolder").addEventListener("click", () => sendMsg({ t: "downloads.showFolder" }));
   $("toggleAutoRename").addEventListener("change", (e) => updateSettings({ autoRenameFiles: e.target.checked }));
 
-  // Help
-  $("btnCopyDebugReport").addEventListener("click", () => copyText(buildRedactedReport(), "Redacted debug report copied!"));
+  $("btnToggleDelays").addEventListener("click", () => {
+    const box = $("customDelaysBox");
+    box.hidden = !box.hidden;
+    $("btnToggleDelays").textContent = box.hidden ? "+ Custom Delays" : "− Custom Delays";
+  });
+  ["customImageMinMs", "customImageMaxMs", "customBatchMinMs", "customBatchMaxMs"].forEach((id) => {
+    $(id).addEventListener("change", (e) => {
+      updateSettings({ [id]: Math.max(0, Number(e.target.value) || 0), speedMode: "manual" });
+    });
+  });
+
+  // GitHub & Diagnostics
   $("btnReportIssue").addEventListener("click", () => {
-    const body = encodeURIComponent(buildRedactedReport());
-    const url = `${NEW_ISSUE_URL}?title=${encodeURIComponent("[Bug] ")}&body=${body}`;
+    const url = `${NEW_ISSUE_URL}?title=${encodeURIComponent("[Bug] ")}&body=${encodeURIComponent(buildDebugReport())}`;
     chrome.tabs.create({ url });
   });
-  $("linkIssues").href = `${REPO_URL}/issues`;
-  $("linkRepo").href = REPO_URL;
+  $("btnCopyDebug").addEventListener("click", () => copyText(buildDebugReport(), "Debug copied"));
 
-  $("btnRunHealthcheck").addEventListener("click", async () => {
-    const btn = $("btnRunHealthcheck");
+  $("btnRunHc").addEventListener("click", async () => {
+    const btn = $("btnRunHc");
     btn.disabled = true;
     btn.textContent = "Checking...";
     const res = await sendMsg({ t: "healthcheck.run" });
     btn.disabled = false;
-    btn.textContent = "Run Check";
-    lastHealthcheck = res;
+    btn.textContent = "Check DOM";
+    lastHc = res;
+
+    const badge = $("hcBadge");
+    const list = $("hcList");
+    badge.hidden = false;
+    list.hidden = false;
 
     if (!res?.ok) {
-      $("hcBadge").className = "chip-badge err";
-      $("hcBadge").textContent = "Error";
-      $("hcTabUrl").textContent = res?.error || "Flow tab unavailable";
-      $("hcList").innerHTML = `<div class="hc-row"><span class="meta-err">${escapeHtml(res?.error || "Check failed")}</span></div>`;
+      badge.className = "badge coral";
+      badge.textContent = "Error";
+      list.innerHTML = `<div class="hc-row"><span class="job-err">${esc(res?.error || "Open Flow tab")}</span></div>`;
       return;
     }
 
     const entries = res.entries || [];
-    const matched = entries.filter((e) => e.matched).length;
-    $("hcTabUrl").textContent = res.url ? res.url.replace(/^https?:\/\//, "").slice(0, 36) : "flow.google.com";
-    const badge = $("hcBadge");
-    badge.className = matched === entries.length ? "chip-badge" : matched > 0 ? "chip-badge warn" : "chip-badge err";
-    badge.textContent = `${matched} / ${entries.length} Matched`;
-
-    $("hcList").innerHTML = entries
+    const okCount = entries.filter((e) => e.matched).length;
+    badge.className = `badge ${okCount === entries.length ? "mint" : "butter"}`;
+    badge.textContent = `${okCount}/${entries.length}`;
+    list.innerHTML = entries
       .map(
-        (e) => `
-          <div class="hc-row">
-            <span class="hc-key">${escapeHtml(e.key)}</span>
-            <span class="hc-status ${e.matched ? "ok" : "miss"}">${e.matched ? "Matched ✓" : "Missing ✕"}</span>
-          </div>
-        `
+        (e) =>
+          `<div class="hc-row"><span>${esc(e.key)}</span><span style="font-weight:700;color:${e.matched ? "#2b8a76" : "#c44a3d"}">${e.matched ? "OK" : "MISS"}</span></div>`
       )
       .join("");
   });
 
-  $("logFilters").querySelectorAll(".chip").forEach((chip) => {
-    chip.addEventListener("click", () => {
-      logFilter = chip.getAttribute("data-lvl") || "all";
-      $("logFilters").querySelectorAll(".chip").forEach((c) => c.classList.toggle("active", c === chip));
-      renderLogs();
-    });
+  $("btnToggleLogs").addEventListener("click", async () => {
+    const box = $("logBox");
+    box.hidden = !box.hidden;
+    $("logActions").hidden = box.hidden;
+    $("btnToggleLogs").textContent = box.hidden ? "+ Logs" : "− Logs";
+    if (!box.hidden) await refreshLogs();
   });
 
   $("btnCopyLogs").addEventListener("click", () => {
-    const txt = logEntries.map((e) => `${formatTime(e.ts)} [${e.level.toUpperCase()}] ${e.ctx}: ${e.msg}`).join("\n");
-    copyText(txt || "(no logs)", "Logs copied!");
+    copyText(logEntries.map((e) => `${formatTime(e.ts)} [${e.level}] ${e.msg}`).join("\n") || "(empty)", "Logs copied");
   });
 
   $("btnClearLogs").addEventListener("click", async () => {
@@ -762,14 +673,13 @@ function bindEvents() {
     showToast("Logs cleared");
   });
 
-  // Live updates from background service worker
   chrome.runtime.onMessage.addListener((msg) => {
     if (msg?.t === "queue.state") {
       state.jobs = msg.jobs || [];
       state.running = !!msg.running;
       state.paused = !!msg.paused;
       renderHero();
-      renderMetrics();
+      renderStats();
       renderQueue();
     }
   });
@@ -778,6 +688,5 @@ function bindEvents() {
 (async () => {
   bindEvents();
   await refreshState();
-  await refreshLogs();
   setInterval(refreshState, 4000);
 })();
