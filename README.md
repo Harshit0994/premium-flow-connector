@@ -9,11 +9,11 @@
 
 ## What's Inside
 
-- **`extension/`** — **Premium Flow Connector** Chrome/Edge Manifest V3 extension (built on `v1.3.6`):
+- **`extension/`** — **Premium Flow Connector** Chrome/Edge Manifest V3 extension (built on `v1.4.5`):
   - Custom **Premium Flow Connector** branding & icon set
   - **GitHub-Only Support**: WhatsApp, email, Edge promo, and third-party contact/support panels removed; bug reporting and issue tracking route directly to [GitHub Issues](https://github.com/Harshit0994/premium-flow-connector/issues) with automated redacted debug logs
-  - Background generation unlocked & Pro workflow features enabled
-- **`mcp-server/`** — Standalone Node.js / TypeScript MCP server (`premium-flow-connector-mcp`) exposing 7 Google Flow automation tools over `stdio`.
+  - **Latest Model Compatibility**: Supports **Nano Banana 3** (and `nano-banana-pro` alias), **Nano Banana 2 / 2.1**, **Nano Banana 2 Lite**, **Omni 1.2 / 1.1 Flash** (`3s–15s` slider durations), **Veo 3.1 Lite**, **Veo 3.1 Lite [Lower Priority]**, **Veo 3.1 Fast**, **Veo 3.1 Quality**, extended aspect ratios (`21:9`, `5:4`, `1:8`, `1:4`, `4:5`), and credit warning detection
+- **`mcp-server/`** — Standalone Node.js / TypeScript MCP server (`premium-flow-connector-mcp` `v1.2.0`) exposing 7 Google Flow automation tools over `stdio`.
 
 ---
 
@@ -42,7 +42,7 @@
                   │ Real Browser Automation
 ┌─────────────────▼──────────────────┐
 │          flow.google.com           │
-│   Nano Banana Pro/2 | Veo 3.1      │
+│   Nano Banana 3/2.1 | Veo 3.1/Omni │
 └────────────────────────────────────┘
 ```
 

@@ -19,18 +19,39 @@ export const AspectRatioSchema = z.enum([
     "2:3",
     "3:2",
     "4:3",
-    "3:4"
+    "3:4",
+    "21:9",
+    "5:4",
+    "1:8",
+    "1:4",
+    "4:5"
 ]);
 export const ImageModelSchema = z.enum([
+    "nano-banana-3",
     "nano-banana-pro",
     "nano-banana-2",
     "nano-banana-2-lite",
     "omni-flash",
     "veo-3.1-lite",
+    "veo-3.1-lite-lower-priority",
     "veo-3.1-fast",
     "veo-3.1-quality"
 ]);
-export const DurationSchema = z.enum(["4", "6", "8", "10"]);
+export const DurationSchema = z.enum([
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14",
+    "15"
+]);
 export const MODE_LIMITS = {
     "flow-text-to-image": { maxInputImages: 0, maxOutputs: 4 },
     "flow-image-to-image": { maxInputImages: 10, maxOutputs: 4 },
@@ -47,6 +68,7 @@ export const MODE_LIMITS = {
 export const INGREDIENTS_MAX = {
     "omni-flash": 7,
     "veo-3.1-lite": 3,
+    "veo-3.1-lite-lower-priority": 3,
     "veo-3.1-fast": 3,
     "veo-3.1-quality": 0
 };
