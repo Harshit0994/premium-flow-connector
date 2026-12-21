@@ -3,167 +3,114 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Premium Flow Connector</title>
+  <title>Premium Flow</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div class="app">
-    <!-- Persistent Header -->
+    <!-- Minimal Header -->
     <header class="header">
       <div class="brand">
-        <div class="brand-badge">
+        <div class="brand-icon">
           <img src="../icons/icon-48.png" alt="Premium Flow" />
         </div>
-        <div class="brand-text">
-          <div class="brand-title">Premium Flow</div>
-          <div class="brand-subtitle">Google Flow &middot; Local Bridge v2.0</div>
-        </div>
+        <span class="brand-name">Premium Flow</span>
       </div>
-      <button id="bridgePill" class="bridge-pill" type="button" title="Click to reconnect local bridge">
+      <button id="bridgePill" class="status-pill" type="button" title="Reconnect bridge">
         <span id="bridgeDot" class="dot off"></span>
-        <span id="bridgeLabel">Bridge Off</span>
+        <span id="bridgeLabel">Off</span>
       </button>
     </header>
 
-    <!-- 4-Tab Segmented Navigation -->
-    <nav class="tabs" role="tablist" aria-label="Main navigation">
+    <!-- 3 Simple Tabs -->
+    <nav class="tabs" role="tablist">
       <button class="tab-btn active" data-tab="home" role="tab" aria-selected="true" type="button">Home</button>
       <button class="tab-btn" data-tab="studio" role="tab" aria-selected="false" type="button">Studio</button>
-      <button class="tab-btn" data-tab="setup" role="tab" aria-selected="false" type="button">Setup</button>
-      <button class="tab-btn" data-tab="help" role="tab" aria-selected="false" type="button">Help</button>
+      <button class="tab-btn" data-tab="settings" role="tab" aria-selected="false" type="button">Settings</button>
     </nav>
 
     <!-- HOME TAB -->
-    <section id="tab-home" class="tab-panel active" role="tabpanel">
-      <div class="card hero-card">
-        <div class="hero-orb">
-          <div id="heroOrbInner" class="hero-orb-inner">
+    <section id="tab-home" class="panel active" role="tabpanel">
+      <div class="card hero">
+        <div class="orb">
+          <div id="heroOrb" class="orb-inner">
             <svg id="heroIcon" class="icon icon-lg" viewBox="0 0 24 24">
               <circle cx="12" cy="12" r="9"></circle>
               <path d="M8.5 12.5l2.5 2.5 4.5-5"></path>
             </svg>
           </div>
         </div>
-        <h1 id="heroTitle" class="hero-title">Ready to Generate</h1>
-        <p id="heroDesc" class="hero-desc">Connected to flow.google.com &middot; Unlimited local queue</p>
-        <div class="hero-actions">
-          <button id="btnFlowAction" class="btn btn-primary" type="button">
-            <svg class="icon icon-primary" viewBox="0 0 24 24">
-              <rect x="3" y="4" width="18" height="16" rx="2"></rect>
-              <line x1="12" y1="4" x2="12" y2="20"></line>
+        <h1 id="heroTitle" class="hero-title">Ready</h1>
+        <p id="heroSub" class="hero-sub">Flow connected</p>
+        <button id="btnFlowAction" class="btn btn-primary" type="button">
+          <svg class="icon" viewBox="0 0 24 24">
+            <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+            <line x1="12" y1="4" x2="12" y2="20"></line>
+          </svg>
+          <span id="btnFlowActionLabel">Side by Side</span>
+        </button>
+        <div class="grid-2" style="width:100%;">
+          <button id="btnPlayPause" class="btn btn-warm" type="button">
+            <svg id="playPauseIcon" class="icon icon-sm" viewBox="0 0 24 24">
+              <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+              <rect x="14" y="4" width="4" height="16" rx="1"></rect>
             </svg>
-            <span id="btnFlowActionLabel">Arrange Side by Side</span>
+            <span id="playPauseLabel">Pause</span>
           </button>
-          <div class="btn-row">
-            <button id="btnPlayPause" class="btn" type="button">
-              <svg id="playPauseIcon" class="icon icon-primary" viewBox="0 0 24 24">
-                <polygon points="6 4 20 12 6 20 6 4"></polygon>
-              </svg>
-              <span id="playPauseLabel">Pause</span>
-            </button>
-            <button id="btnClearQueue" class="btn" type="button">
-              <svg class="icon" viewBox="0 0 24 24">
-                <path d="M3 6h18"></path>
-                <path d="M8 6V4h8v2"></path>
-                <path d="M19 6l-1 14H6L5 6"></path>
-              </svg>
-              <span>Clear Queue</span>
-            </button>
-          </div>
+          <button id="btnClearQueue" class="btn btn-danger" type="button">
+            <svg class="icon icon-sm" viewBox="0 0 24 24">
+              <path d="M3 6h18"></path>
+              <path d="M8 6V4h8v2"></path>
+              <path d="M19 6l-1 14H6L5 6"></path>
+            </svg>
+            <span>Clear</span>
+          </button>
         </div>
       </div>
 
-      <!-- 3 Recessed Metric Wells -->
-      <div class="metrics-row">
-        <div class="metric-well">
-          <span class="metric-label">Today</span>
-          <span id="metricToday" class="metric-val">0 / &infin;</span>
+      <!-- 3 Pastel Stats -->
+      <div class="grid-3">
+        <div class="stat mint">
+          <span class="stat-label">Today</span>
+          <span id="statToday" class="stat-val">0 / &infin;</span>
         </div>
-        <div class="metric-well">
-          <span class="metric-label">Active</span>
-          <span id="metricActive" class="metric-val">0 Jobs</span>
+        <div class="stat butter">
+          <span class="stat-label">Active</span>
+          <span id="statActive" class="stat-val">0</span>
         </div>
-        <div class="metric-well">
-          <span class="metric-label">Port</span>
-          <span id="metricPort" class="metric-val accent">:8791</span>
+        <div class="stat lavender">
+          <span class="stat-label">Port</span>
+          <span id="statPort" class="stat-val">:8791</span>
         </div>
       </div>
 
-      <!-- Speed & Pacing -->
+      <!-- Speed -->
       <div class="card">
-        <div class="card-head">
-          <span class="card-title">Speed &amp; Pacing</span>
-          <span id="speedBadge" class="chip-badge">Balanced</span>
-        </div>
-        <div class="seg-2">
-          <button id="speedAutoBtn" class="seg-btn active" type="button">Auto</button>
-          <button id="speedManualBtn" class="seg-btn" type="button">Manual</button>
+        <div class="row-between">
+          <span class="card-title">Speed</span>
+          <span id="speedBadge" class="badge mint">Balanced</span>
         </div>
         <div id="speedNotches" class="notch-row"></div>
-        <div id="delayAccordion" class="accordion">
-          <button id="delayAccordionBtn" class="accordion-trigger" type="button">
-            <span>Custom Delays (Between Images &amp; Batches)</span>
-            <svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
-          </button>
-          <div class="accordion-body">
-            <div class="delay-grid">
-              <div class="field-group">
-                <label class="field-label" for="customImageMinMs">Image Min (ms)</label>
-                <input id="customImageMinMs" class="neu-input" type="number" min="0" step="250" />
-              </div>
-              <div class="field-group">
-                <label class="field-label" for="customImageMaxMs">Image Max (ms)</label>
-                <input id="customImageMaxMs" class="neu-input" type="number" min="0" step="250" />
-              </div>
-              <div class="field-group">
-                <label class="field-label" for="customBatchMinMs">Batch Min (ms)</label>
-                <input id="customBatchMinMs" class="neu-input" type="number" min="0" step="500" />
-              </div>
-              <div class="field-group">
-                <label class="field-label" for="customBatchMaxMs">Batch Max (ms)</label>
-                <input id="customBatchMaxMs" class="neu-input" type="number" min="0" step="500" />
-              </div>
-            </div>
-          </div>
-        </div>
       </div>
 
-      <!-- Model & Output Defaults -->
+      <!-- Quick Toggles -->
       <div class="card">
-        <span class="card-title">Model &amp; Output Defaults</span>
-        <div class="field-group">
-          <label class="field-label" for="defaultImageModel">Default Image Model</label>
-          <select id="defaultImageModel" class="neu-select"></select>
-        </div>
-        <div class="field-group">
-          <label class="field-label" for="defaultVideoModel">Default Video Model</label>
-          <select id="defaultVideoModel" class="neu-select"></select>
-        </div>
         <div class="toggle-row">
-          <div>
-            <div class="toggle-label">Upscale Images to 2K</div>
-            <div class="toggle-desc">Uses Flow native 2K export when available</div>
-          </div>
+          <span class="toggle-name">2K Image Upscale</span>
           <label class="switch">
             <input id="toggleUpscale2k" type="checkbox" />
             <span class="switch-track"><span class="switch-thumb"></span></span>
           </label>
         </div>
         <div class="toggle-row">
-          <div>
-            <div class="toggle-label">Upscale Videos to 1080p</div>
-            <div class="toggle-desc">Captures HD upscale download automatically</div>
-          </div>
+          <span class="toggle-name">1080p Video Upscale</span>
           <label class="switch">
             <input id="toggleUpscale1080p" type="checkbox" />
             <span class="switch-track"><span class="switch-thumb"></span></span>
           </label>
         </div>
         <div class="toggle-row">
-          <div>
-            <div class="toggle-label">New Project per Run</div>
-            <div class="toggle-desc">Start each job inside a fresh Flow project</div>
-          </div>
+          <span class="toggle-name">New Project per Run</span>
           <label class="switch">
             <input id="toggleNewProject" type="checkbox" />
             <span class="switch-track"><span class="switch-thumb"></span></span>
@@ -173,270 +120,162 @@
     </section>
 
     <!-- STUDIO TAB -->
-    <section id="tab-studio" class="tab-panel" role="tabpanel">
+    <section id="tab-studio" class="panel" role="tabpanel">
       <div class="card">
-        <div id="modeGridTop" class="mode-grid-top"></div>
-        <div id="modeGridBottom" class="mode-grid-bottom"></div>
+        <div id="modeRow" class="mode-row"></div>
 
-        <textarea id="studioPrompt" class="neu-textarea" placeholder="Describe the image or cinematic video scene to generate..."></textarea>
+        <textarea id="studioPrompt" class="textarea" placeholder="What should Flow create?"></textarea>
 
-        <div class="field-group">
-          <select id="studioModel" class="neu-select"></select>
-          <div class="card-sub">Nano Banana 3 / 2.1 / 2 Lite &middot; Omni 1.2 &middot; Veo 3.1</div>
+        <select id="studioModel" class="select" aria-label="Model"></select>
+
+        <div class="field">
+          <div class="row-between">
+            <span class="label">Ratio</span>
+            <button id="toggleMoreRatios" class="details-toggle" type="button">+ More</button>
+          </div>
+          <div id="ratioRow" class="ratio-row"></div>
+          <div id="ratioExtraRow" class="ratio-row" hidden></div>
         </div>
 
-        <div class="field-group">
-          <div class="card-head">
-            <span class="field-label">Aspect Ratio</span>
-            <button id="toggleMoreRatios" class="link-btn-inline" type="button">+ More ratios</button>
-          </div>
-          <div id="ratioGridPrimary" class="ratio-grid"></div>
-          <div id="ratioGridExtra" class="ratio-grid-extra"></div>
+        <div class="field">
+          <span class="label">Outputs</span>
+          <div id="outRow" class="out-row"></div>
         </div>
 
-        <div class="outputs-duration-row">
-          <div class="field-group">
-            <span class="field-label">Outputs</span>
-            <div id="outputsGroup" class="outputs-group"></div>
+        <div id="durationWrap" class="field" hidden>
+          <div class="row-between">
+            <span class="label">Length</span>
+            <span id="durationLabel" class="badge butter">6s</span>
           </div>
-          <div id="durationBox" class="duration-box disabled">
-            <div class="duration-head">
-              <span>Duration: <strong id="durationLabel">6s</strong></span>
-              <span>3s&ndash;15s</span>
-            </div>
-            <input id="durationSlider" class="neu-range" type="range" min="3" max="15" value="6" />
-          </div>
+          <input id="durationSlider" class="range" type="range" min="3" max="15" value="6" />
         </div>
 
         <div id="refDropzone" class="dropzone" tabindex="0" role="button">
-          <svg class="icon" viewBox="0 0 24 24">
+          <svg class="icon icon-sm" viewBox="0 0 24 24">
             <rect x="3" y="3" width="18" height="18" rx="2"></rect>
             <circle cx="8.5" cy="8.5" r="1.5"></circle>
             <polyline points="21 15 16 10 5 21"></polyline>
           </svg>
-          <span id="refDropLabel">Drop or pick reference image(s) / frames</span>
+          <span id="refDropLabel">Add image</span>
           <input id="refFileInput" type="file" accept="image/*" multiple hidden />
         </div>
-        <div id="refThumbs" class="thumbs"></div>
+        <div id="refThumbs" class="thumbs" hidden></div>
 
         <button id="btnEnqueue" class="btn btn-primary" type="button">
-          <span class="dot live"></span>
-          <span>Add to Queue &amp; Generate</span>
-          <svg class="icon icon-primary icon-sm" viewBox="0 0 24 24">
+          <svg class="icon icon-sm" viewBox="0 0 24 24">
             <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
           </svg>
+          <span>Generate</span>
         </button>
       </div>
 
       <div class="card">
-        <div class="card-head">
-          <span class="card-title">Generation Queue</span>
-          <div style="display:flex;gap:6px;">
-            <button id="btnOpenDownloads" class="btn btn-sm" type="button" title="Open Chrome Downloads folder">Folder</button>
-            <button id="btnClearDone" class="btn btn-sm" type="button">Clear Done</button>
+        <div class="row-between">
+          <span class="card-title">Queue</span>
+          <div class="row-actions">
+            <button id="btnOpenDownloads" class="btn btn-sm" type="button">Folder</button>
+            <button id="btnClearDone" class="btn btn-sm" type="button" hidden>Clear Done</button>
           </div>
         </div>
         <div id="queueList" class="queue-list"></div>
       </div>
     </section>
 
-    <!-- SETUP TAB -->
-    <section id="tab-setup" class="tab-panel" role="tabpanel">
+    <!-- SETTINGS TAB -->
+    <section id="tab-settings" class="panel" role="tabpanel">
+      <!-- MCP -->
       <div class="card">
-        <div class="card-head">
-          <div class="card-title-row">
-            <svg class="icon icon-primary" viewBox="0 0 24 24">
-              <polyline points="4 17 10 11 4 5"></polyline>
-              <line x1="12" y1="19" x2="20" y2="19"></line>
-            </svg>
-            <span class="card-title">Connect Coding Agent</span>
-          </div>
-          <span id="setupPortTag" class="chip-badge muted">MCP &middot; :8791</span>
+        <div class="row-between">
+          <span class="card-title">MCP Setup</span>
+          <span id="mcpBadge" class="badge">Off</span>
         </div>
-        <div class="chip-wrap">
-          <span class="chip active">Antigravity</span>
-          <span class="chip">Claude Code</span>
-          <span class="chip">Cursor</span>
-          <span class="chip">Codex</span>
-          <span class="chip">Windsurf</span>
+        <div class="grid-2">
+          <button id="btnCopyPrompt" class="btn btn-bridge" type="button">Copy Prompt</button>
+          <button id="btnCopyJson" class="btn" type="button">Copy JSON</button>
         </div>
-        <button id="btnCopySetupPrompt" class="btn btn-primary" type="button">
-          <svg class="icon icon-primary" viewBox="0 0 24 24">
-            <rect x="9" y="9" width="13" height="13" rx="2"></rect>
-            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-          </svg>
-          <span>Copy Setup Prompt</span>
-        </button>
-        <div class="field-group">
-          <div class="card-head">
-            <span class="field-label">Local MCP Config (stdio)</span>
-            <button id="btnCopyMcpJson" class="link-btn-inline" type="button">Copy JSON</button>
-          </div>
-          <pre id="mcpSnippet" class="code-well"></pre>
-        </div>
+        <pre id="mcpSnippet" class="code-box"></pre>
       </div>
 
+      <!-- Bridge & Defaults -->
       <div class="card">
-        <div class="card-head">
-          <span class="card-title">Local Bridge &amp; Downloads</span>
-          <span id="setupBridgeBadge" class="chip-badge muted">Disconnected</span>
+        <span class="card-title">Defaults</span>
+        <div class="grid-2">
+          <div class="field">
+            <label class="label" for="defaultImageModel">Image Model</label>
+            <select id="defaultImageModel" class="select"></select>
+          </div>
+          <div class="field">
+            <label class="label" for="defaultVideoModel">Video Model</label>
+            <select id="defaultVideoModel" class="select"></select>
+          </div>
         </div>
-        <div class="field-group">
-          <label class="field-label" for="bridgePortInput">Local Bridge Port</label>
-          <input id="bridgePortInput" class="neu-input" type="number" min="1024" max="65535" />
+        <div class="grid-2">
+          <div class="field">
+            <label class="label" for="bridgePortInput">Port</label>
+            <input id="bridgePortInput" class="input" type="number" min="1024" max="65535" />
+          </div>
+          <div class="field">
+            <label class="label" for="subfolderInput">Folder</label>
+            <input id="subfolderInput" class="input" type="text" placeholder="flow-auto" />
+          </div>
         </div>
-        <div class="btn-row">
-          <button id="btnReconnectBridge" class="btn" type="button">Reconnect Bridge</button>
-          <button id="btnSetupOpenDownloads" class="btn" type="button">Open Downloads</button>
-        </div>
-        <div class="field-group">
-          <label class="field-label" for="downloadSubfolderInput">Downloads Subfolder</label>
-          <input id="downloadSubfolderInput" class="neu-input" type="text" placeholder="flow-auto" />
+        <div class="grid-2">
+          <button id="btnReconnect" class="btn btn-warm" type="button">Reconnect</button>
+          <button id="btnSettingsFolder" class="btn" type="button">Open Folder</button>
         </div>
         <div class="toggle-row">
-          <div>
-            <div class="toggle-label">Auto-rename files from prompt</div>
-            <div class="toggle-desc">Saves as 001 - prompt snippet.png / .mp4</div>
-          </div>
+          <span class="toggle-name">Auto-name Files</span>
           <label class="switch">
             <input id="toggleAutoRename" type="checkbox" />
             <span class="switch-track"><span class="switch-thumb"></span></span>
           </label>
         </div>
+        <button id="btnToggleDelays" class="details-toggle" type="button">+ Custom Delays</button>
+        <div id="customDelaysBox" class="grid-2" hidden>
+          <div class="field">
+            <label class="label" for="customImageMinMs">Img Min (ms)</label>
+            <input id="customImageMinMs" class="input" type="number" min="0" step="250" />
+          </div>
+          <div class="field">
+            <label class="label" for="customImageMaxMs">Img Max (ms)</label>
+            <input id="customImageMaxMs" class="input" type="number" min="0" step="250" />
+          </div>
+          <div class="field">
+            <label class="label" for="customBatchMinMs">Batch Min (ms)</label>
+            <input id="customBatchMinMs" class="input" type="number" min="0" step="500" />
+          </div>
+          <div class="field">
+            <label class="label" for="customBatchMaxMs">Batch Max (ms)</label>
+            <input id="customBatchMaxMs" class="input" type="number" min="0" step="500" />
+          </div>
+        </div>
+      </div>
+
+      <!-- GitHub & Diagnostics -->
+      <div class="card">
+        <div class="row-between">
+          <span class="card-title">GitHub &amp; Check</span>
+          <span id="hcBadge" class="badge" hidden></span>
+        </div>
+        <div class="grid-2">
+          <button id="btnReportIssue" class="btn btn-alert" type="button">Report Issue</button>
+          <a class="btn" href="https://github.com/Harshit0994/premium-flow-connector" target="_blank" rel="noreferrer">GitHub Repo</a>
+        </div>
+        <div class="grid-2">
+          <button id="btnRunHc" class="btn btn-primary" type="button">Check DOM</button>
+          <button id="btnCopyDebug" class="btn" type="button">Copy Debug</button>
+        </div>
+        <div id="hcList" class="hc-list" hidden></div>
+        <div class="row-between">
+          <button id="btnToggleLogs" class="details-toggle" type="button">+ Logs</button>
+          <div id="logActions" class="row-actions" hidden>
+            <button id="btnCopyLogs" class="btn btn-sm" type="button">Copy</button>
+            <button id="btnClearLogs" class="btn btn-sm" type="button">Clear</button>
+          </div>
+        </div>
+        <div id="logBox" class="log-box" hidden></div>
       </div>
     </section>
-
-    <!-- HELP TAB -->
-    <section id="tab-help" class="tab-panel" role="tabpanel">
-      <div class="card">
-        <div class="card-title-row">
-          <svg class="icon" viewBox="0 0 24 24">
-            <polyline points="16 18 22 12 16 6"></polyline>
-            <polyline points="8 6 2 12 8 18"></polyline>
-          </svg>
-          <div>
-            <div class="card-title">GitHub Support</div>
-            <div class="card-sub">Open source &middot; Harshit0994/premium-flow-connector</div>
-          </div>
-        </div>
-        <div class="link-list">
-          <button id="btnReportIssue" class="link-row" type="button">
-            <div class="link-row-left">
-              <svg class="icon icon-danger" viewBox="0 0 24 24">
-                <circle cx="12" cy="12" r="9"></circle>
-                <line x1="12" y1="8" x2="12" y2="12"></line>
-                <circle cx="12" cy="16" r="0.6" fill="currentColor"></circle>
-              </svg>
-              <div>
-                <div class="link-title">Report an Issue on GitHub</div>
-                <div class="link-desc">Auto-fills redacted diagnostics</div>
-              </div>
-            </div>
-            <svg class="icon icon-sm" viewBox="0 0 24 24">
-              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
-              <polyline points="15 3 21 3 21 9"></polyline>
-              <line x1="10" y1="14" x2="21" y2="3"></line>
-            </svg>
-          </button>
-          <a id="linkIssues" class="link-row" href="https://github.com/Harshit0994/premium-flow-connector/issues" target="_blank" rel="noreferrer">
-            <div class="link-row-left">
-              <svg class="icon icon-primary" viewBox="0 0 24 24">
-                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-              </svg>
-              <div>
-                <div class="link-title">Known Issues &amp; Releases</div>
-                <div class="link-desc">Community fixes &amp; changelog</div>
-              </div>
-            </div>
-            <svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
-          </a>
-          <a id="linkRepo" class="link-row" href="https://github.com/Harshit0994/premium-flow-connector" target="_blank" rel="noreferrer">
-            <div class="link-row-left">
-              <svg class="icon" viewBox="0 0 24 24">
-                <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path>
-                <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>
-              </svg>
-              <div>
-                <div class="link-title">View Repository &amp; Docs</div>
-                <div class="link-desc">Source code, MIT license &amp; setup</div>
-              </div>
-            </div>
-            <svg class="icon icon-sm" viewBox="0 0 24 24">
-              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
-              <polyline points="15 3 21 3 21 9"></polyline>
-              <line x1="10" y1="14" x2="21" y2="3"></line>
-            </svg>
-          </a>
-        </div>
-        <button id="btnCopyDebugReport" class="btn" type="button">
-          <svg class="icon icon-primary icon-sm" viewBox="0 0 24 24">
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-            <polyline points="14 2 14 8 20 8"></polyline>
-          </svg>
-          <span>Copy Redacted Debug Report</span>
-        </button>
-      </div>
-
-      <!-- Flow DOM Healthcheck -->
-      <div class="card">
-        <div class="card-head">
-          <div class="card-title-row">
-            <svg class="icon icon-primary" viewBox="0 0 24 24">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-              <polyline points="9 12 11 14 15 10"></polyline>
-            </svg>
-            <span class="card-title">Flow DOM Healthcheck</span>
-          </div>
-          <button id="btnRunHealthcheck" class="btn btn-sm" type="button">Run Check</button>
-        </div>
-        <div class="card-head">
-          <span id="hcTabUrl" class="card-sub">Open flow.google.com to check</span>
-          <span id="hcBadge" class="chip-badge muted">Not run</span>
-        </div>
-        <div id="hcList" class="hc-well">
-          <div class="hc-row">
-            <span class="card-sub">Click "Run Check" to inspect all 14 Google Flow selectors.</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Debug Logs -->
-      <div class="card">
-        <div class="card-head">
-          <span class="card-title">Debug Logs</span>
-          <div style="display:flex;gap:6px;">
-            <button id="btnCopyLogs" class="btn btn-icon" type="button" title="Copy logs">
-              <svg class="icon icon-sm" viewBox="0 0 24 24">
-                <rect x="9" y="9" width="13" height="13" rx="2"></rect>
-                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-              </svg>
-            </button>
-            <button id="btnClearLogs" class="btn btn-icon" type="button" title="Clear logs">
-              <svg class="icon icon-sm" viewBox="0 0 24 24">
-                <path d="M3 6h18"></path>
-                <path d="M8 6V4h8v2"></path>
-                <path d="M19 6l-1 14H6L5 6"></path>
-              </svg>
-            </button>
-          </div>
-        </div>
-        <div id="logFilters" class="log-filter-row">
-          <button class="chip active" data-lvl="all" type="button">All</button>
-          <button class="chip" data-lvl="info" type="button">Info</button>
-          <button class="chip" data-lvl="warn" type="button">Warn</button>
-          <button class="chip" data-lvl="error" type="button">Error</button>
-        </div>
-        <div id="logConsole" class="log-console"></div>
-      </div>
-    </section>
-
-    <footer class="footer">
-      <svg class="icon icon-sm" viewBox="0 0 24 24">
-        <rect x="3" y="11" width="18" height="11" rx="2"></rect>
-        <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-      </svg>
-      <span id="footerText">100% Local &middot; No Sign-In &middot; Open Source</span>
-    </footer>
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
