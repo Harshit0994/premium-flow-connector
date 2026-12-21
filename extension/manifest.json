@@ -2,8 +2,9 @@
   "manifest_version": 3,
   "name": "Premium Flow Connector",
   "short_name": "Premium Flow",
-  "version": "1.4.5",
-  "description": "Connect your coding agent to Google Flow. Bulk image and video generation, no API key. Not affiliated with Google.",
+  "version": "2.0.0",
+  "description": "Open-source Google Flow automation connector with a Neumorphic side panel, local MCP bridge, unlimited queue, and latest model support. Not affiliated with Google.",
+  "homepage_url": "https://github.com/Harshit0994/premium-flow-connector",
   "icons": {
     "16": "icons/icon-16.png",
     "32": "icons/icon-32.png",
@@ -22,28 +23,27 @@
   "host_permissions": [
     "https://flow.google.com/*",
     "https://labs.google/*",
-    "https://flow-connector.flowconnector.workers.dev/*",
     "http://127.0.0.1/*",
     "http://localhost/*"
   ],
   "background": {
-    "service_worker": "service-worker-loader.js",
+    "service_worker": "background.js",
     "type": "module"
   },
   "content_scripts": [
     {
-      "js": [
-        "assets/index.ts-loader-BP1SfseF.js"
-      ],
       "matches": [
         "https://flow.google.com/*",
         "https://labs.google/*"
+      ],
+      "js": [
+        "content.js"
       ],
       "run_at": "document_idle"
     }
   ],
   "side_panel": {
-    "default_path": "src/sidepanel/index.html"
+    "default_path": "sidepanel/index.html"
   },
   "action": {
     "default_title": "Premium Flow Connector",
@@ -61,12 +61,10 @@
         "https://labs.google/*"
       ],
       "resources": [
-        "assets/remote-selectors-Dv7x0D8v.js",
-        "assets/links-CgUfpfcI.js",
-        "assets/index.ts-BOM3OBYL.js"
-      ],
-      "use_dynamic_url": false
+        "capture.js",
+        "lib/constants.js",
+        "lib/selectors.js"
+      ]
     }
-  ],
-  "homepage_url": "https://github.com/Harshit0994/premium-flow-connector"
+  ]
 }
